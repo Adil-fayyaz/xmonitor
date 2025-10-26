@@ -22,26 +22,43 @@ Advanced system monitoring and information tool for Kali Linux and Termux.
 ## Requirements
 
 - Python 3.x
-- Linux-based OS (Kali Linux recommended)
-- Root access (optional, for some features)
+- Compatible with:
+  - ✅ **Kali Linux** (Full features)
+  - ✅ **Windows** (Full features except some Linux-specific commands)
+  - ✅ **Termux** (Android)
+  - ✅ **Debian/Ubuntu** and other Linux distros
+
+### Linux Installation (Kali Linux)
+```bash
+sudo apt install bluez bluez-tools hcitool
+```
+
+### Windows
+No additional installation required - uses native Windows commands.
 
 ## Installation
 
 ```bash
 cd Xmonitor
-chmod +x system_monitor.py
+chmod +x system_monitor.py  # Linux only
+chmod +x system_monitor_gui.py  # Linux only
 ```
 
 ## Usage
 
-### Run the tool:
+### Run the tool (Base version):
 ```bash
 python3 system_monitor.py
 ```
 
-### Run with root privileges (recommended):
+### Run the colorful GUI (Recommended):
 ```bash
-sudo python3 system_monitor.py
+python3 system_monitor_gui.py
+```
+
+### Run with root privileges (Linux only):
+```bash
+sudo python3 system_monitor_gui.py
 ```
 
 ## Menu Options

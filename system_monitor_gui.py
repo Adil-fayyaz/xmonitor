@@ -19,6 +19,16 @@ import json
 import time
 from datetime import datetime
 
+# Cross-platform import
+if platform.system() == 'Windows':
+    try:
+        import winreg
+        WINDOWS_BT_AVAILABLE = True
+    except:
+        WINDOWS_BT_AVAILABLE = False
+else:
+    WINDOWS_BT_AVAILABLE = False
+
 # Codici colore ANSI per interfaccia accattivante
 class Colors:
     RED = '\033[91m'
@@ -223,52 +233,96 @@ class SystemMonitor:
                 return f"Errore: {str(e)}"
     
     def get_bluetooth_info(self):
-        """Informazioni dispositivi Bluetooth"""
+        """Informazioni dispositivi Bluetooth (Cross-platform)"""
         try:
             bluetooth_info = {}
             
-            # Controlla se ci sono adattatori Bluetooth
-            try:
-                result = subprocess.run(['hciconfig'], capture_output=True, text=True)
-                bluetooth_info['adapters'] = result.stdout
-            except:
-                bluetooth_info['adapters'] = "hciconfig non disponibile"
+            # Windows
+            if platform.system() == 'Windows':
+                try:
+                    if not WINDOWS_BT_AVAILABLE:
+                        raise Exception("winreg module non disponibile")
+                    key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Services\BTHPORT\Parameters\Devices")
+                    devices = []
+                    i = 0
+                    while True:
+                        try:
+                            try:
+                                name = winreg.EnumKey(key, i)
+                                devices.append(name)
+                                i += 1
+                            except:
+                                break
+                        except:
+                            break
+                    bluetooth_info['adapter_status'] = "Windows Bluetooth Adapter"
+                    bluetooth_info['registered_devices'] = f"{len(devices)} dispositivi registrati"
+                except Exception as e:
+                    bluetooth_info['error'] = f"Impossibile accedere: {str(e)}"
+                
+                # Cerca servizio Bluetooth Windows
+                try:
+                    result = subprocess.run(['sc', 'query', 'bthserv'], capture_output=True, text=True)
+                    bluetooth_info['service_status'] = result.stdout
+                except:
+                    bluetooth_info['service_status'] = "Servizio non verificabile"
             
-            # Scansiona dispositivi Bluetooth disponibili
-            try:
-                result = subprocess.run(['hcitool', 'scan'], capture_output=True, text=True, timeout=10)
-                bluetooth_info['devices'] = result.stdout
-            except subprocess.TimeoutExpired:
-                bluetooth_info['devices'] = "Scan timeout (nessun dispositivo trovato o scan troppo lento)"
-            except:
-                bluetooth_info['devices'] = "hcitool non disponibile o nessun dispositivo trovato"
-            
-            # Informazioni da bluetoothctl
-            try:
-                result = subprocess.run(['bluetoothctl', 'show'], capture_output=True, text=True)
-                bluetooth_info['bluetoothctl_info'] = result.stdout
-            except:
-                bluetooth_info['bluetoothctl_info'] = "bluetoothctl non disponibile"
-            
-            # Controlla stato servizio Bluetooth
-            try:
-                result = subprocess.run(['systemctl', 'status', 'bluetooth'], capture_output=True, text=True)
-                bluetooth_info['service_status'] = result.stdout
-            except:
-                bluetooth_info['service_status'] = "Impossibile verificare stato servizio"
+            # Linux/Kali
+            else:
+                # Controlla se ci sono adattatori Bluetooth
+                try:
+                    result = subprocess.run(['hciconfig'], capture_output=True, text=True)
+                    bluetooth_info['adapters'] = result.stdout
+                except:
+                    bluetooth_info['adapters'] = "hciconfig non disponibile"
+                
+                # Informazioni da bluetoothctl
+                try:
+                    result = subprocess.run(['bluetoothctl', 'show'], capture_output=True, text=True)
+                    bluetooth_info['bluetoothctl_info'] = result.stdout
+                except:
+                    bluetooth_info['bluetoothctl_info'] = "bluetoothctl non disponibile"
+                
+                # Controlla stato servizio Bluetooth
+                try:
+                    result = subprocess.run(['systemctl', 'status', 'bluetooth'], capture_output=True, text=True)
+                    bluetooth_info['service_status'] = result.stdout
+                except:
+                    bluetooth_info['service_status'] = "Impossibile verificare stato servizio"
             
             return bluetooth_info
         except Exception as e:
-            return {"error": str(e)}
+            return {"error": str(e), "platform": platform.system()}
     
     def scan_bluetooth_devices(self):
-        """Scansiona dispositivi Bluetooth nelle vicinanze"""
+        """Scansiona dispositivi Bluetooth nelle vicinanze (Cross-platform)"""
         try:
-            print(f"{Colors.YELLOW}Scanning Bluetooth devices... This may take 10-15 seconds{Colors.RESET}")
-            result = subprocess.run(['hcitool', 'scan'], capture_output=True, text=True, timeout=15)
-            return result.stdout
-        except subprocess.TimeoutExpired:
-            return "Scan timeout - nessun dispositivo trovato o processo troppo lento"
+            # Windows
+            if platform.system() == 'Windows':
+                try:
+                    result = subprocess.run(['powershell', '-Command', 
+                        'Get-PnpDevice | Where-Object {$_.Class -eq "Bluetooth"} | Select-Object FriendlyName, Status, InstanceId'], 
+                        capture_output=True, text=True, timeout=5)
+                    return result.stdout if result.stdout else "Nessun dispositivo Bluetooth trovato"
+                except:
+                    return "Errore nel recupero dispositivi Bluetooth Windows"
+            
+            # Linux/Kali
+            else:
+                print(f"{Colors.YELLOW}Scanning Bluetooth devices... This may take 10-15 seconds{Colors.RESET}")
+                try:
+                    result = subprocess.run(['hcitool', 'scan'], capture_output=True, text=True, timeout=15)
+                    return result.stdout
+                except subprocess.TimeoutExpired:
+                    return "Scan timeout - nessun dispositivo trovato o processo troppo lento"
+                except:
+                    # Fallback: usa bluetoothctl
+                    try:
+                        subprocess.run(['bluetoothctl', 'scan', 'on'], timeout=1)
+                        result = subprocess.run(['bluetoothctl', 'devices'], capture_output=True, text=True)
+                        return result.stdout
+                    except:
+                        return "Errore nel scan Bluetooth"
         except Exception as e:
             return f"Errore: {str(e)}"
     
