@@ -222,6 +222,56 @@ class SystemMonitor:
             except Exception as e:
                 return f"Errore: {str(e)}"
     
+    def get_bluetooth_info(self):
+        """Informazioni dispositivi Bluetooth"""
+        try:
+            bluetooth_info = {}
+            
+            # Controlla se ci sono adattatori Bluetooth
+            try:
+                result = subprocess.run(['hciconfig'], capture_output=True, text=True)
+                bluetooth_info['adapters'] = result.stdout
+            except:
+                bluetooth_info['adapters'] = "hciconfig non disponibile"
+            
+            # Scansiona dispositivi Bluetooth disponibili
+            try:
+                result = subprocess.run(['hcitool', 'scan'], capture_output=True, text=True, timeout=10)
+                bluetooth_info['devices'] = result.stdout
+            except subprocess.TimeoutExpired:
+                bluetooth_info['devices'] = "Scan timeout (nessun dispositivo trovato o scan troppo lento)"
+            except:
+                bluetooth_info['devices'] = "hcitool non disponibile o nessun dispositivo trovato"
+            
+            # Informazioni da bluetoothctl
+            try:
+                result = subprocess.run(['bluetoothctl', 'show'], capture_output=True, text=True)
+                bluetooth_info['bluetoothctl_info'] = result.stdout
+            except:
+                bluetooth_info['bluetoothctl_info'] = "bluetoothctl non disponibile"
+            
+            # Controlla stato servizio Bluetooth
+            try:
+                result = subprocess.run(['systemctl', 'status', 'bluetooth'], capture_output=True, text=True)
+                bluetooth_info['service_status'] = result.stdout
+            except:
+                bluetooth_info['service_status'] = "Impossibile verificare stato servizio"
+            
+            return bluetooth_info
+        except Exception as e:
+            return {"error": str(e)}
+    
+    def scan_bluetooth_devices(self):
+        """Scansiona dispositivi Bluetooth nelle vicinanze"""
+        try:
+            print(f"{Colors.YELLOW}Scanning Bluetooth devices... This may take 10-15 seconds{Colors.RESET}")
+            result = subprocess.run(['hcitool', 'scan'], capture_output=True, text=True, timeout=15)
+            return result.stdout
+        except subprocess.TimeoutExpired:
+            return "Scan timeout - nessun dispositivo trovato o processo troppo lento"
+        except Exception as e:
+            return f"Errore: {str(e)}"
+    
     def display_menu(self):
         """Menu interattivo colorato"""
         print(f"\n{Colors.CYAN}{Colors.BOLD}{'─'*70}{Colors.RESET}")
@@ -236,7 +286,8 @@ class SystemMonitor:
             (f"{Colors.GREEN}[5]{Colors.RESET}", "Utilizzo Memoria", f"{Colors.GREEN}[13]{Colors.RESET}", "Report Completo (JSON)"),
             (f"{Colors.GREEN}[6]{Colors.RESET}", "Utenti Connessi", f"{Colors.GREEN}[14]{Colors.RESET}", "Report Completo (Testo)"),
             (f"{Colors.GREEN}[7]{Colors.RESET}", "Info CPU Dettagliate", f"{Colors.GREEN}[15]{Colors.RESET}", "Monitoring Real-Time"),
-            (f"{Colors.GREEN}[8]{Colors.RESET}", "Interfacce Wireless", f"{Colors.RED}[0]{Colors.RESET}", "Esci"),
+            (f"{Colors.GREEN}[8]{Colors.RESET}", "Interfacce Wireless", f"{Colors.GREEN}[16]{Colors.RESET}", f"{Colors.BLUE}Dispositivi Bluetooth{Colors.RESET}"),
+            (f"{Colors.GREEN}[0]{Colors.RESET}", f"{Colors.RED}Esci{Colors.RESET}", "", ""),
         ]
         
         for left_num, left_item, right_num, right_item in menu_items:
@@ -289,7 +340,8 @@ class SystemMonitor:
             "cpu_info": self.get_cpu_info(),
             "wireless_info": self.get_wireless_info(),
             "connections": self.get_connections_info(),
-            "services": self.get_services_info()
+            "services": self.get_services_info(),
+            "bluetooth_info": self.get_bluetooth_info()
         }
         
         if format == 'json':
@@ -363,6 +415,20 @@ class SystemMonitor:
                         print(f"\n{Colors.CYAN}--- {key} ---{Colors.RESET}")
                         print(f"{Colors.WHITE}{value}{Colors.RESET}")
                 
+                elif choice == '16':
+                    print(f"\n{Colors.BLUE}{Colors.BOLD}=== DISPOSITIVI BLUETOOTH ==={Colors.RESET}")
+                    info = self.get_bluetooth_info()
+                    for key, value in info.items():
+                        print(f"\n{Colors.CYAN}{Colors.BOLD}--- {key.upper()} ---{Colors.RESET}")
+                        print(f"{Colors.WHITE}{value}{Colors.RESET}")
+                    print(f"\n{Colors.YELLOW}Vuoi eseguire una scansione Bluetooth? (s/n): {Colors.RESET}", end='')
+                    scan_choice = input().strip().lower()
+                    if scan_choice == 's':
+                        print(f"\n{Colors.CYAN}Eseguendo scansione Bluetooth...{Colors.RESET}")
+                        devices = self.scan_bluetooth_devices()
+                        print(f"\n{Colors.GREEN}=== DISPOSITIVI TROVATI ==={Colors.RESET}")
+                        print(f"{Colors.WHITE}{devices}{Colors.RESET}")
+                
                 elif choice == '9':
                     print(f"\n{Colors.GREEN}{Colors.BOLD}=== CONNESSIONI ATTIVE ==={Colors.RESET}")
                     print(f"{Colors.WHITE}{self.get_connections_info()}{Colors.RESET}")
@@ -401,7 +467,9 @@ class SystemMonitor:
                     self.real_time_monitor()
                 
                 elif choice == '0':
-                    print(f"\n{Colors.RED}{Colors.BOLD}Arrivederci!{Colors.RESET}")
+                    print(f"\n{Colors.RED}{Colors.BOLD}Arrivederci!{Colors.RESET}\n")
+                    print(f"{Colors.CYAN}Repository: https://github.com/Adil-fayyaz/xmonitor{Colors.RESET}")
+                    print(f"{Colors.CYAN}Instagram: @Infinityx_20257{Colors.RESET}\n")
                     break
                 
                 else:
